@@ -3,20 +3,17 @@
  * @class HTTPMOCK
  */
 
-function JHTTPAPI(logger) {
-    var _api = [];
-
+class JHTTPAPI {
     /**
      * @method generateRegExp
-     * @param {*} url 
-     * 
+     * @param {*} url
+     *
      * this method generates a regExp based on user defined API
      * eg /api/users/:userID
      */
-    function generateRegExp(url) {
-        var replacer = "\/(\\w+)",
-            paramsMapping = [];
-        url = url.replace(/([\/]|)([:]|)+(\w+)/g, function(match) {
+    static generateRegExp(url) {
+        var replacer = "\/(\\w+)", paramsMapping = [];
+        url = url.replace(/([\/]|)([:]|)+(\w+)/g, function (match) {
             if (match.indexOf(":") > -1) {
                 paramsMapping.push(match.split(":")[1]);
                 return replacer;
@@ -32,56 +29,50 @@ function JHTTPAPI(logger) {
     }
 
     /**
-     * 
-     * @param {*} str 
+     *
+     * @param {*} str
      * @return str
      */
-    function lower(str) {
+    static lower(str) {
         return (str || '').toLocaleLowerCase();
     }
 
     /**
-     * 
+     *
      * @param {*} options
      */
-    function removeByURL(options) {
+    static removeByURL(apiList, options) {
         if (options && (!options.url || !options.method)) {
             return;
         }
 
-        _api = _api.filter(function(item) {
-            return (item.url !== options.url && lower(options.method) !== lower(item.method));
-        });
+        const index = _api.find(item => (item.url !== options.url && JHTTPAPI.lower(options.method) !== JHTTPAPI.lower(item.method)));
+        if (index > -1){
+            apiList.splice(index, 1);
+        }
+    }
+
+    constructor(logger) {
+        this._api = [];
+        this._logger = logger;
     }
 
     /**
-     * 
-     * @param {*} options 
+     *
+     * @param {*} options
      * {
      *  url: STRING,
      *  method: STRING,
      *  response: {
      *      headers:Object,
      *      text:String,
-     *      status: Number 
+     *      status: Number
      *  },
      *  controller: Function
      */
-    this.set = function(options) {
-        var _error = [],
-            self = this;
-        /**
-         * check if option is an ARRAY
-         */
-        if (typeof options === "object" && options.length) {
-            [].forEach.call(options, function(element) {
-                validateAndRegister(element);
-            });
-        } else {
-            validateAndRegister(options)
-        }
-
-        function validateAndRegister(settings) {
+    set(options) {
+        const _error = [];
+        const validateAndRegister = (settings) => {
             var error = [];
             /**
              * validate options
@@ -90,7 +81,7 @@ function JHTTPAPI(logger) {
                 error.push("Invalid Api. url and method are required");
             }
 
-            if (self.isExists(settings)) {
+            if (this.isExists(settings)) {
                 error.push('Api already exists');
             }
 
@@ -98,7 +89,7 @@ function JHTTPAPI(logger) {
                 /**
                  * register the api
                  */
-                settings._ = generateRegExp(settings.url);
+                settings._ = JHTTPAPI.generateRegExp(settings.url);
                 /**
                  * if no response was defined
                  * set default response
@@ -111,14 +102,25 @@ function JHTTPAPI(logger) {
                     };
                 }
 
-                _api.push(settings);
+                this._api.push(settings);
             }
 
             _error.push.apply(_error, error);
         }
 
+        /**
+         * check if option is an ARRAY
+         */
+        if (typeof options === "object" && options.length) {
+            [].forEach.call(options, validateAndRegister);
+        } else {
+            validateAndRegister(options);
+        }
+
+
+
         if (_error.length) {
-            logger.error(null, _error);
+            this._logger.error(null, _error);
         }
 
 
@@ -126,49 +128,40 @@ function JHTTPAPI(logger) {
     }
 
     /**
-     * 
-     * @param {*} api 
+     *
+     * @param {*} api
      * Match the requested Api against stored APIS
      * using regExp
      */
-    this.get = function(api) {
-        var found = _api.filter(function(item) {
-            return item._.regexp.test(api.url.split('?')[0]) && lower(item.method) == lower(api.method);
-        })[0];
-
-        if (found) {
-            return extend(true, found);
-        }
-
-        return found;
-    };
+    get(api) {
+        var found = this._api.find(item => (item._.regexp.test(api.url.split('?')[0]) && JHTTPAPI.lower(item.method) == JHTTPAPI.lower(api.method)));
+        return found ? Object.assign({}, found) : null;
+    }
 
     /**
      * Check if an API already exists
      * @param {*} api
      */
-    this.isExists = function(api) {
-        return _api.some(function(item) {
-            return item.url === api.url.split('?')[0] && lower(api.method) === lower(item.method);
-        });
-    };
+    isExists(api) {
+        return this._api.some(item => (item.url === api.url.split('?')[0] && JHTTPAPI.lower(api.method) === JHTTPAPI.lower(item.method)));
+    }
 
     /**
      * Remove an Ajax mock from those held in memory. This will prevent any
      * future Ajax request mocking for matched requests.
      * NOTE: Clearing a mock will not prevent the resolution of in progress requests
-     * 
+     *
      * @param {*} option optional
      * {
      *     url: String,
      *     method: String
      * }
      */
-    this.clear = function(option) {
+    clear(option) {
         if (option && typeof option === 'object') {
-            removeByURL(option);
+            JHTTPAPI.removeByURL(this._api, option);
         } else {
-            _api.length = 0;
+           this._api.length = 0;
         }
-    };
+    }
 }

@@ -1,101 +1,98 @@
+
+class _socket {
+    constructor(socketId, emitter) {
+        this.socket_events = {};
+        this.id = socketId;
+        this.emitter = (emitter || (() => {}));
+    }
+    /**
+     * private API
+     * @param {*} eData
+     */
+    _trigger(eData) {
+        if (this.socket_events.hasOwnProperty(eData._eventId)) {
+            this.socket_events[eData._eventId](eData);
+        }
+    }
+
+    /**
+     *
+     * @param {*} eventId
+     * @param {*} handler
+     */
+    on(eventId, handler) {
+        this.socket_events[eventId] = handler;
+        return this;
+    }
+
+    /**
+     *
+     * @param {*} eventId
+     */
+    off(eventId) {
+        if (this.socket_events.hasOwnProperty(eventId)) {
+            delete this.socket_events[eventId];
+        }
+
+        return this;
+    }
+
+    /**
+     *
+     * @param {*} eventId
+     * @param {*} data
+     */
+    emit(eventId, data) {
+        this.emitter(eventId, data);
+        return this;
+    }
+    /**
+     *
+     * @param {*} eventId
+     * @param {*} data
+     */
+    broadcast(eventId, data) {
+        this.emitter(eventId, data);
+        return this;
+    }
+}
+
+
+
+
 /**
  * 
  * @param {*} server
  */
-function JHttpSocket(server) {
-    var socketId = "sock_" + hashCode(+new Date);
-    /**
-     * 
-     * @param {*} definition 
-     * @param {*} handler 
-     */
-    this.connect = function(definition, handler) {
-        var mainSocket = new _socket();
-        server.listen(definition, mainSocket._trigger);
-        handler(mainSocket);
-    };
-
-    /**
-     * 
-     * @param {*} eventId 
-     * @param {*} data 
-     * 
-     * broadcast the event to the server
-     */
-    function _emit(eventId, data) {
-        server.send({
-            _eventId: eventId,
-            _data: data
-        });
+class JHttpSocket {
+    constructor(server) {
+        this.server = server;
+        this.socketId = "sock_" + hashCode(+new Date);
     }
 
-    this.disconnect = function() {
-        server.send({
+    /**
+     *
+     * @param {*} definition
+     * @param {*} handler
+     */
+    connect(definition, handler) {
+        var mainSocket = new _socket(this.socketId, (eventId, data) => {
+            this.server.send({
+                _eventId: eventId,
+                _data: data
+            });
+        });
+        this.server.listen(definition, mainSocket._trigger);
+        handler(mainSocket);
+    }
+
+    disconnect() {
+        this.server.send({
             _eventId: 'user.disconnected',
             _data: {
-                id: socketId
+                id: this.socketId
             }
         });
         server.disconnect();
-    };
-
-    /**
-     * socket class
-     */
-    function _socket() {
-        var socket_events = {};
-        this.id = socketId;
-        /**
-         * private API
-         * @param {*} eData 
-         */
-        this._trigger = function(eData) {
-            if (socket_events.hasOwnProperty(eData._eventId)) {
-                socket_events[eData._eventId](eData);
-            }
-        };
-
-        /**
-         * 
-         * @param {*} eventId 
-         * @param {*} handler 
-         */
-        this.on = function(eventId, handler) {
-            socket_events[eventId] = handler;
-            return this;
-        };
-
-        /**
-         * 
-         * @param {*} eventId 
-         */
-        this.off = function(eventId) {
-            if (socket_events.hasOwnProperty(eventId)) {
-                delete socket_events[eventId];
-            }
-
-            return this;
-        };
-    }
-
-    /**
-     * 
-     * @param {*} eventId 
-     * @param {*} data 
-     */
-    _socket.prototype.emit = function(eventId, data) {
-        _emit(eventId, data);
-        return this;
-    };
-
-
-    /**
-     * 
-     * @param {*} eventId 
-     * @param {*} data 
-     */
-    _socket.prototype.broadcast = function(eventId, data) {
-        _emit(eventId, data);
-        return this;
     };
 }

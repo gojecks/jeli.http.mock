@@ -1,56 +1,65 @@
 /**
  * @class JHTTPINTERCEPTOR
  */
-function JHTTPINTERCEPTOR() {
-    var _interceptors = [],
-        _handler = Object.create({
-            get: function(name) {
+class JHTTPINTERCEPTOR {
+    constructor() {
+        this._interceptors = [];
+        this._handler = Object.create({
+            get: function (name) {
                 return this[name];
             },
-            set: function(name, hanlder) {
+            set: function (name, handler) {
                 this[name] = handler;
             }
         });
+    }
 
     /**
-     * 
-     * @param {*} type 
-     * @param {*} handler 
-     */
-    this.set = function(handler) {
+         *
+         * @param {*} type
+         * @param {*} handler
+         */
+    set(handler) {
         if (handler) {
             if (typeof handler === "function") {
-                handler = handler()
+                handler = handler();
             }
 
             if (typeof handler === "object") {
-                _interceptors.push(handler);
-            } else {
-                // log error here
+                this._interceptors.push(handler);
             }
         }
 
         return this;
+    }
+
+    /**
+     *
+     * @param {*} type
+     */
+    get(type) {
+        return this._interceptors.filter(item => item.type === type);
     };
 
     /**
-     * 
-     * @param {*} type 
+     *
+     * @param {*} options
      */
-    this.get = function(type) {
-        return _interceptors.filter(function(item) {
-            return item.type === type;
-        });
-    };
-
-    /**
-     * 
-     * @param {*} options 
-     */
-    this.resolve = function(type, options) {
+    resolve(type, options) {
         var _interceptor = this.get(type);
-        var promise = new _Promise(function(resolve, reject) {
-            var _resolved = 0;
+        var _resolved = 0;
+        const process = (inter, idx) => {
+            if (typeof inter.handler === 'string') {
+                inter.handler = _handler.get(inter.handler);
+            }
+
+            if (isFunction(inter.handler)) {
+                options = inter.handler(options);
+                _resolved++;
+            }
+        }
+        
+        return new Promise((resolve) => {
             if (_interceptor.length) {
                 _interceptor.forEach(process);
                 if (_resolved == _interceptor.length) {
@@ -59,24 +68,10 @@ function JHTTPINTERCEPTOR() {
             } else {
                 resolve(options);
             }
-
-            function process(inter, idx) {
-                if (typeof inter.handler === 'string') {
-                    inter.handler = _handler.get(inter.handler);
-                }
-
-                if (isFunction(inter.handler)) {
-                    options = inter.handler(options);
-                    _resolved++;
-                }
-            }
         });
-
-        return promise;
     }
 
-    this.registerHandler = function(name, handler) {
-        _handler.set(name, handler || function(options) { return options; });
-    };
-
+    registerHandler(name, handler) {
+        this._handler.set(name, (handler || (options => options)));
+    }
 }
